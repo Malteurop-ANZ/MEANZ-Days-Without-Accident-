@@ -1,3 +1,4 @@
+```html
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -92,6 +93,74 @@
             z-index: 3;
         }
 
+        /* ---------- Melbourne clock + weather ---------- */
+        .mel-widget {
+            position: absolute;
+            top: 14px;
+            right: 14px;
+            z-index: 3;
+            color: #fff;
+            text-align: right;
+            background: rgba(0, 0, 0, 0.55);
+            padding: 12px 18px;
+            border-radius: 10px;
+            min-width: 260px;
+            transition: background 1s ease;
+        }
+
+        .mel-widget.night {
+            background: rgba(5, 10, 40, 0.75);
+        }
+
+        .mel-city {
+            font-size: 14px;
+            opacity: 0.75;
+        }
+
+        .mel-date {
+            font-size: 18px;
+            margin-top: 2px;
+        }
+
+        .mel-time {
+            font-size: 52px;
+            font-weight: bold;
+            line-height: 1.1;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .mel-now {
+            font-size: 18px;
+            margin: 6px 0 10px;
+            min-height: 22px;
+        }
+
+        .mel-forecast {
+            display: flex;
+            justify-content: flex-end;
+            gap: 16px;
+            font-size: 14px;
+            border-top: 1px solid rgba(255, 255, 255, 0.25);
+            padding-top: 10px;
+        }
+
+        .mel-day {
+            text-align: center;
+            min-width: 62px;
+            line-height: 1.45;
+        }
+
+        .mel-day .ico {
+            font-size: 26px;
+            line-height: 1.2;
+        }
+
+        .mel-updated {
+            font-size: 11px;
+            opacity: 0.55;
+            margin-top: 8px;
+        }
+
         .loading {
             position: absolute;
             inset: 0;
@@ -123,6 +192,33 @@
             .logo {
                 width: 180px;
             }
+
+            .mel-widget {
+                top: auto;
+                bottom: 10px;
+                right: 10px;
+                left: 10px;
+                min-width: 0;
+                padding: 8px 12px;
+            }
+
+            .mel-time {
+                font-size: 36px;
+            }
+
+            .mel-date {
+                font-size: 14px;
+            }
+
+            .mel-now {
+                font-size: 14px;
+            }
+
+            .mel-forecast {
+                justify-content: space-between;
+                gap: 6px;
+                font-size: 12px;
+            }
         }
     </style>
 </head>
@@ -149,6 +245,15 @@
             alt="Malteurop logo"
             decoding="async"
         >
+
+        <div class="mel-widget" id="melWidget">
+            <div class="mel-city">Melbourne</div>
+            <div class="mel-date" id="melDate"></div>
+            <div class="mel-time" id="melTime"></div>
+            <div class="mel-now" id="melNow">Loading weather...</div>
+            <div class="mel-forecast" id="melForecast"></div>
+            <div class="mel-updated" id="melUpdated"></div>
+        </div>
 
         <div class="loading" id="loading">Loading display...</div>
     </div>
@@ -207,6 +312,132 @@
             const currentPlant = plants[previousIndex];
             updateTimer("count", currentPlant.name, currentPlant.lastIncident);
         }, 60000);
+
+        /* ---------- Melbourne date, 24-hour time ---------- */
+        const MEL_TZ = "Australia/Melbourne";
+
+        const melDateFmt = new Intl.DateTimeFormat("en-AU", {
+            timeZone: MEL_TZ,
+            weekday: "long",
+            day: "numeric",
+            month: "long",
+            year: "numeric"
+        });
+
+        const melTimeFmt = new Intl.DateTimeFormat("en-AU", {
+            timeZone: MEL_TZ,
+            hour: "2-digit",
+            minute: "2-digit",
+            second: "2-digit",
+            hourCycle: "h23"
+        });
+
+        const melShortTimeFmt = new Intl.DateTimeFormat("en-AU", {
+            timeZone: MEL_TZ,
+            hour: "2-digit",
+            minute: "2-digit",
+            hourCycle: "h23"
+        });
+
+        function updateMelClock() {
+            const now = new Date();
+            document.getElementById("melDate").textContent = melDateFmt.format(now);
+            document.getElementById("melTime").textContent = melTimeFmt.format(now);
+        }
+
+        updateMelClock();
+        setInterval(updateMelClock, 1000);
+
+        /* ---------- Melbourne weather (Open-Meteo, no API key) ---------- */
+        const WMO = {
+            0: ["☀️", "Clear"],
+            1: ["🌤️", "Mostly clear"],
+            2: ["⛅", "Partly cloudy"],
+            3: ["☁️", "Overcast"],
+            45: ["🌫️", "Fog"],
+            48: ["🌫️", "Fog"],
+            51: ["🌦️", "Light drizzle"],
+            53: ["🌦️", "Drizzle"],
+            55: ["🌧️", "Heavy drizzle"],
+            56: ["🌧️", "Freezing drizzle"],
+            57: ["🌧️", "Freezing drizzle"],
+            61: ["🌧️", "Light rain"],
+            63: ["🌧️", "Rain"],
+            65: ["🌧️", "Heavy rain"],
+            66: ["🌧️", "Freezing rain"],
+            67: ["🌧️", "Freezing rain"],
+            71: ["🌨️", "Light snow"],
+            73: ["🌨️", "Snow"],
+            75: ["🌨️", "Heavy snow"],
+            77: ["🌨️", "Snow grains"],
+            80: ["🌦️", "Showers"],
+            81: ["🌧️", "Showers"],
+            82: ["⛈️", "Heavy showers"],
+            85: ["🌨️", "Snow showers"],
+            86: ["🌨️", "Snow showers"],
+            95: ["⛈️", "Thunderstorm"],
+            96: ["⛈️", "Thunderstorm, hail"],
+            99: ["⛈️", "Thunderstorm, hail"]
+        };
+
+        function wmo(code) {
+            return WMO[code] || ["🌡️", "--"];
+        }
+
+        const WEATHER_URL =
+            "https://api.open-meteo.com/v1/forecast" +
+            "?latitude=-37.8136&longitude=144.9631" +
+            "&current=temperature_2m,apparent_temperature,weather_code,wind_speed_10m,is_day" +
+            "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max" +
+            "&timezone=Australia%2FMelbourne&forecast_days=3";
+
+        async function loadWeather() {
+            try {
+                const response = await fetch(WEATHER_URL, { cache: "no-store" });
+                if (!response.ok) throw new Error("HTTP " + response.status);
+                const d = await response.json();
+
+                const [icon, label] = wmo(d.current.weather_code);
+                document.getElementById("melNow").textContent =
+                    `${icon} ${Math.round(d.current.temperature_2m)}°C ` +
+                    `(feels ${Math.round(d.current.apparent_temperature)}°) · ${label} · ` +
+                    `${Math.round(d.current.wind_speed_10m)} km/h`;
+
+                document.getElementById("melForecast").innerHTML = d.daily.time.map((t, i) => {
+                    const dayName = i === 0
+                        ? "Today"
+                        : new Date(t + "T12:00:00").toLocaleDateString("en-AU", {
+    weekday: "short",
+    timeZone: "Australia/Melbourne"
+});
+                    const [dayIcon] = wmo(d.daily.weather_code[i]);
+                    return `<div class="mel-day">
+                        <div><b>${dayName}</b></div>
+                        <div class="ico">${dayIcon}</div>
+                        <div>${Math.round(d.daily.temperature_2m_max[i])}° / ${Math.round(d.daily.temperature_2m_min[i])}°</div>
+                        <div>💧 ${d.daily.precipitation_probability_max[i] ?? "--"}%</div>
+                    </div>`;
+                }).join("");
+
+                document.getElementById("melWidget").classList.toggle("night", !d.current.is_day);
+                document.getElementById("melUpdated").textContent =
+                    "Weather updated " + melShortTimeFmt.format(new Date());
+            } catch (err) {
+                // Keep showing the last good data if the update fails
+                console.warn("Weather update failed:", err);
+                const now = document.getElementById("melNow");
+                if (now.textContent === "Loading weather...") {
+                    now.textContent = "Weather unavailable";
+                }
+            }
+        }
+
+        loadWeather();
+        setInterval(loadWeather, 15 * 60 * 1000);
+
+        // Safety net for an always-on display: reload once an hour
+        setTimeout(() => location.reload(), 60 * 60 * 1000);
     </script>
 </body>
 </html>
+```
